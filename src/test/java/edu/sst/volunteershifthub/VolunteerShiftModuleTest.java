@@ -160,8 +160,8 @@ class VolunteerShiftModuleTest {
 
     @Test
     void searchUsesWholeTagAndReturnsEmptyWhenAbsent() throws Exception {
-        when(shifts.findDistinctByTag("CLEANUP")).thenReturn(List.of(shift));
-        mvc.perform(get("/api/listings/search").param("tag", "CLEANUP"))
+        when(shifts.findDistinctByTag("ClEaNuP")).thenReturn(List.of(shift));
+        mvc.perform(get("/api/listings/search").param("tag", "ClEaNuP"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(3));
         mvc.perform(get("/api/listings/search").param("tag", "clean"))
                 .andExpect(status().isOk()).andExpect(content().json("[]"));
@@ -208,4 +208,20 @@ class VolunteerShiftModuleTest {
         verify(shifts, never()).save(any());
     }
 
+    @Test
+    void failedPatchDoesNotApplyOrSaveOtherFields() throws Exception {
+        mvc.perform(patch("/api/listings/3").contentType(MediaType.APPLICATION_JSON).content("""
+                {"title":"Changed","description":"","causeTags":["new"]}
+                """)).andExpect(status().isBadRequest());
+        mvc.perform(patch("/api/listings/3").contentType(MediaType.APPLICATION_JSON).content("""
+                {"title":"Changed","ownerId":99}
+                """)).andExpect(status().isNotFound());
+
+        assertEquals(3L, shift.getId());
+        assertEquals("Riverside Sorting Shift", shift.getTitle());
+        assertEquals("Saturday 09:00 at the east entrance", shift.getDescription());
+        assertEquals(List.of("cleanup"), shift.getCauseTags());
+        assertSame(owner, shift.getOwner());
+        verify(shifts, never()).save(any());
+    }
 }

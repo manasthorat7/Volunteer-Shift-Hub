@@ -130,11 +130,11 @@ class OrganizerProfileModuleTest {
     @Test
     void readsAndSearch() throws Exception {
         when(repository.findAll()).thenReturn(List.of(profile));
-        when(repository.findDistinctByTag("ENVIRONMENT")).thenReturn(List.of(profile));
+        when(repository.findDistinctByTag("EnViRoNmEnT")).thenReturn(List.of(profile));
         mvc.perform(get("/api/profiles")).andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(1));
         mvc.perform(get("/api/profiles/1")).andExpect(status().isOk());
         mvc.perform(get("/api/profiles/99")).andExpect(status().isNotFound());
-        mvc.perform(get("/api/profiles/search").param("tag", "ENVIRONMENT"))
+        mvc.perform(get("/api/profiles/search").param("tag", "EnViRoNmEnT"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(1));
         mvc.perform(get("/api/profiles/search").param("tag", "unknown"))
                 .andExpect(status().isOk()).andExpect(content().json("[]"));
@@ -195,4 +195,15 @@ class OrganizerProfileModuleTest {
         verify(repository, never()).save(any());
     }
 
+    @Test
+    void invalidPatchDoesNotApplyOrSaveOtherFields() throws Exception {
+        mvc.perform(patch("/api/profiles/1").contentType(MediaType.APPLICATION_JSON).content("""
+                {"organizationName":"Changed","email":"invalid","mission":"Changed mission"}
+                """)).andExpect(status().isBadRequest());
+
+        org.junit.jupiter.api.Assertions.assertEquals("River Cleanup Collective", profile.getOrganizationName());
+        org.junit.jupiter.api.Assertions.assertEquals("river-team@example.test", profile.getEmail());
+        org.junit.jupiter.api.Assertions.assertEquals("Organizes riverside cleanups", profile.getMission());
+        verify(repository, never()).save(any());
+    }
 }
