@@ -139,4 +139,60 @@ class OrganizerProfileModuleTest {
         mvc.perform(get("/api/profiles/search").param("tag", "unknown"))
                 .andExpect(status().isOk()).andExpect(content().json("[]"));
     }
+    @Test
+    void invalidCreateAndReplaceBodies() throws Exception {
+        for (String body : List.of(
+                "{}",
+                "{\"organizationName\":\" \",\"email\":\"valid@example.test\"}",
+                "{\"organizationName\":\"River\"}",
+                "{\"organizationName\":\"River\",\"email\":\"invalid\"}",
+                "{\"organizationName\":\"River\",\"email\":\"valid@example.test\",\"causes\":[\" \"]}",
+                "{\"organizationName\":\"River\",\"email\":\"valid@example.test\",\"causes\":[null]}",
+                "{\"organizationName\":\"River\",\"email\":\"valid@example.test\",\"mission\":\"" + "x".repeat(1001) + "\"}")) {
+            mvc.perform(post("/api/profiles").contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest());
+            mvc.perform(put("/api/profiles/1").contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest());
+        }
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void replaceAndPatchReturnUpdatedData() throws Exception {
+        String body = "{\"organizationName\":\"Updated\",\"email\":\"river-team@example.test\",\"mission\":null,\"causes\":[\"water\"]}";
+        when(repository.findByEmailIgnoreCase("river-team@example.test")).thenReturn(Optional.of(profile));
+        mvc.perform(put("/api/profiles/1").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.organizationName").value("Updated"))
+                .andExpect(jsonPath("$.causes[0]").value("water"));
+        mvc.perform(patch("/api/profiles/1").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"mission\":\"New mission\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.mission").value("New mission"))
+                .andExpect(jsonPath("$.causes[0]").value("water"));
+    }
+
+    @Test
+    void patchRejectsBlankNamesInvalidEmailAndTags() throws Exception {
+        for (String body : List.of("{\"organizationName\":\"\\u2003\"}", "{\"email\":\"\"}", "{\"email\":\"invalid\"}", "{\"causes\":[\"\"]}")) {
+            mvc.perform(patch("/api/profiles/1").contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest());
+        }
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void missingProfilesAndConflictingPatch() throws Exception {
+        mvc.perform(put("/api/profiles/99").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"organizationName\":\"River\",\"email\":\"river@example.test\"}"))
+                .andExpect(status().isNotFound());
+        OrganizerProfile other = new OrganizerProfile();
+        other.setId(2L);
+        when(repository.findByEmailIgnoreCase("OTHER@example.test")).thenReturn(Optional.of(other));
+        mvc.perform(patch("/api/profiles/1").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"OTHER@example.test\"}"))
+                .andExpect(status().isConflict());
+        verify(repository, never()).save(any());
+    }
+
 }

@@ -95,6 +95,9 @@ public class VolunteerShiftService {
     }
 
     private OrganizerProfile requireOwner(Long id) {
+        if (id == null || id <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Owner ID must be positive");
+        }
         return profiles.findById(id).orElseThrow(() ->
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "Organizer profile not found"));
     }

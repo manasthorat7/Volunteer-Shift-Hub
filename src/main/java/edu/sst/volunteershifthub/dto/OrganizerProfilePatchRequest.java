@@ -11,9 +11,9 @@ import jakarta.validation.constraints.NotBlank;
 
 /** Omitted fields are preserved. Null clears mission; null for other fields is rejected. */
 public class OrganizerProfilePatchRequest {
-    @Pattern(regexp = "(?s).*\\S.*") @Size(max = 255)
+    @Pattern(regexp = "(?s).*\\P{javaWhitespace}.*") @Size(max = 255)
     private String organizationName;
-    @Email @Pattern(regexp = "(?s).*\\S.*") @Size(max = 255)
+    @Email @Pattern(regexp = "(?s).*\\P{javaWhitespace}.*") @Size(max = 255)
     private String email;
     @Size(max = 1000)
     private String mission;

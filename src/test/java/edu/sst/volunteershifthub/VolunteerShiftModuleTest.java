@@ -181,4 +181,31 @@ class VolunteerShiftModuleTest {
         mvc.perform(get("/api/listings/by-owner/99")).andExpect(status().isNotFound());
         verify(shifts, never()).findByOwner_Id(99L);
     }
+    @Test
+    void invalidCreateAndReplaceBodies() throws Exception {
+        for (String body : List.of(
+                "{}",
+                "{\"title\":\" \",\"description\":\"Meeting\",\"causeTags\":[],\"ownerId\":7}",
+                "{\"title\":\"Shift\",\"causeTags\":[],\"ownerId\":7}",
+                "{\"title\":\"Shift\",\"description\":\"Meeting\",\"causeTags\":[\" \"],\"ownerId\":7}",
+                "{\"title\":\"Shift\",\"description\":\"Meeting\",\"causeTags\":[],\"ownerId\":0}",
+                "{\"title\":\"Shift\",\"description\":\"Meeting\",\"ownerId\":7}")) {
+            mvc.perform(post("/api/listings").contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest());
+            mvc.perform(put("/api/listings/3").contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest());
+        }
+        verify(shifts, never()).save(any());
+    }
+
+    @Test
+    void patchRejectsBlankFieldsAndInvalidTags() throws Exception {
+        for (String body : List.of("{\"title\":\"\\u2003\"}", "{\"description\":\"\"}", "{\"causeTags\":[\" \"]}")) {
+            mvc.perform(patch("/api/listings/3").contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest());
+        }
+        mvc.perform(get("/api/listings/by-owner/0")).andExpect(status().isBadRequest());
+        verify(shifts, never()).save(any());
+    }
+
 }

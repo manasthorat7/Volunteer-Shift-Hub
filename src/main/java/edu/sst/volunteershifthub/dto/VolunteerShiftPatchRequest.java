@@ -11,9 +11,9 @@ import java.util.List;
 
 /** Omitted fields are preserved. Explicit null is rejected for every field. */
 public class VolunteerShiftPatchRequest {
-    @Pattern(regexp = "(?s).*\\S.*") @Size(max = 255)
+    @Pattern(regexp = "(?s).*\\P{javaWhitespace}.*") @Size(max = 255)
     private String title;
-    @Pattern(regexp = "(?s).*\\S.*") @Size(max = 2000)
+    @Pattern(regexp = "(?s).*\\P{javaWhitespace}.*") @Size(max = 2000)
     private String description;
     private List<@NotBlank @Size(max = 255) String> causeTags;
     @Positive
