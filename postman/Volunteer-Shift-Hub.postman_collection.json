@@ -1,0 +1,940 @@
+{
+  "info": {
+    "_postman_id": "cdb6c6f3-51d3-4a64-aa52-264bf7a50b9f",
+    "name": "Volunteer Shift Hub API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "57544461",
+    "_collection_link": "https://go.postman.co/collection/57544461-cdb6c6f3-51d3-4a64-aa52-264bf7a50b9f?source=collection_link"
+  },
+  "item": [
+    {
+      "name": "Organizer Profiles",
+      "item": [
+        {
+          "name": "01 - Create Organizer Profile",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const email = \"river-team-\" + Date.now() + \"@example.test\";",
+                  "pm.collectionVariables.set(\"testEmail\", email);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Profile created successfully\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "const data = pm.response.json();",
+                  "",
+                  "pm.collectionVariables.set(\"profileId\", data.id);",
+                  "",
+                  "pm.test(\"Profile ID was generated\", function () {",
+                  "    pm.expect(data.id).to.exist;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"organizationName\": \"River Cleanup Collective\",\r\n  \"email\": \"{{testEmail}}\",\r\n  \"mission\": \"Organizes riverside cleanups\",\r\n  \"causes\": [\"environment\"]\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "profiles"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "02 - Get All Profiles",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Response is an array\", function () {",
+                  "    pm.expect(pm.response.json()).to.be.an(\"array\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "profiles"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "03 - Get Profile By ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Correct profile returned\", function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.id).to.eql(",
+                  "        Number(pm.collectionVariables.get(\"profileId\"))",
+                  "    );",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles/{{profileId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "profiles",
+                "{{profileId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "04 - Search Profiles By Tag",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Search returns an array\", function () {",
+                  "    pm.expect(pm.response.json()).to.be.an(\"array\");",
+                  "});",
+                  "",
+                  "pm.test(\"Search is case-insensitive\", function () {",
+                  "    const results = pm.response.json();",
+                  "    pm.expect(results.length).to.be.above(0);",
+                  "    pm.expect(results.every(function (record) {",
+                  "        return Array.isArray(record.causes) && record.causes.some(function (tag) {",
+                  "            return typeof tag === \"string\" && tag.toLowerCase() === \"environment\";",
+                  "        });",
+                  "    })).to.be.true;",
+                  "    pm.expect(results.some(function (record) {",
+                  "        return String(record.id) === String(pm.collectionVariables.get(\"profileId\"));",
+                  "    })).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles/search?tag=EnViRoNmEnT",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "profiles",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "tag",
+                  "value": "EnViRoNmEnT"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "05 - Replace Organizer Profile",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"PUT returns 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const data = pm.response.json();",
+                  "",
+                  "pm.test(\"Profile ID is preserved\", function () {",
+                  "    pm.expect(data.id).to.eql(",
+                  "        Number(pm.collectionVariables.get(\"profileId\"))",
+                  "    );",
+                  "});",
+                  "",
+                  "pm.test(\"Profile fields are replaced\", function () {",
+                  "    pm.expect(data.organizationName).to.eql(",
+                  "        \"River Conservation Foundation\"",
+                  "    );",
+                  "    pm.expect(data.mission).to.eql(",
+                  "        \"Protecting rivers and waterways\"",
+                  "    );",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n    \"organizationName\": \"River Conservation Foundation\",\r\n    \"email\": \"{{testEmail}}\",\r\n    \"mission\": \"Protecting rivers and waterways\",\r\n    \"causes\": [\"environment\", \"conservation\"]\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles/{{profileId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "profiles",
+                "{{profileId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "06 - Patch Organizer Profile",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"PATCH returns 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const data = pm.response.json();",
+                  "",
+                  "pm.test(\"Mission is updated\", function () {",
+                  "    pm.expect(data.mission).to.eql(",
+                  "        \"Protect local rivers and lakes\"",
+                  "    );",
+                  "});",
+                  "",
+                  "pm.test(\"Other fields are preserved\", function () {",
+                  "    pm.expect(data.organizationName).to.eql(",
+                  "        \"River Conservation Foundation\"",
+                  "    );",
+                  "    pm.expect(data.causes).to.include(\"environment\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n    \"mission\": \"Protect local rivers and lakes\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles/{{profileId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "profiles",
+                "{{profileId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "07 - Invalid Profile",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Invalid profile returns 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n    \"organizationName\": \"\",\r\n    \"email\": \"invalid-email\",\r\n    \"mission\": \"Test\",\r\n    \"causes\": [\"environment\"]\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "profiles"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "08 - Duplicate Profile Email",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Duplicate email returns 409\", function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n    \"organizationName\": \"Duplicate Organization\",\r\n    \"email\": \"{{testEmail}}\",\r\n    \"mission\": \"Testing duplicate email\",\r\n    \"causes\": [\"environment\"]\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "profiles"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "09 - Missing Profile",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"missingProfileId\", \"invalid-probe\");",
+                  "function probe(candidate, remaining) {",
+                  "    if (remaining === 0) { throw new Error(\"No unused ID found\"); }",
+                  "    const url = pm.variables.replaceIn(\"{{baseUrl}}/api/profiles/\") + candidate;",
+                  "    pm.sendRequest({ url: url, method: \"GET\" }, function (error, response) {",
+                  "        if (error) { throw new Error(\"Missing-ID probe failed: \" + error); }",
+                  "        if (response.code === 404) {",
+                  "            pm.variables.set(\"missingProfileId\", String(candidate));",
+                  "        } else if (response.code === 200) {",
+                  "            probe(candidate - 1, remaining - 1);",
+                  "        } else {",
+                  "            throw new Error(\"Unexpected probe status: \" + response.code);",
+                  "        }",
+                  "    });",
+                  "}",
+                  "probe(9007199254740991, 20);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Missing profile returns 404\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/profiles/{{missingProfileId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "profiles",
+                "{{missingProfileId}}"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Volunteer Listings",
+      "item": [
+        {
+          "name": "01 - Create Volunteer Listing",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Listing created successfully\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "const data = pm.response.json();",
+                  "",
+                  "pm.collectionVariables.set(\"listingId\", data.id);",
+                  "",
+                  "pm.test(\"Listing has the correct owner\", function () {",
+                  "    pm.expect(data.ownerId).to.eql(",
+                  "        Number(pm.collectionVariables.get(\"profileId\"))",
+                  "    );",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"title\": \"Riverside Sorting Shift\",\r\n  \"description\": \"Saturday 09:00 at the east entrance\",\r\n  \"causeTags\": [\"cleanup\"],\r\n  \"ownerId\": {{profileId}}\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/listings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "listings"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "02 - Get Listing By ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Correct listing returned\", function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.id).to.eql(",
+                  "        Number(pm.collectionVariables.get(\"listingId\"))",
+                  "    );",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/listings/{{listingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "listings",
+                "{{listingId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "03 - Search Listings By Tag",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Search returns an array\", function () {",
+                  "    pm.expect(pm.response.json()).to.be.an(\"array\");",
+                  "});",
+                  "",
+                  "pm.test(\"Search is case-insensitive\", function () {",
+                  "    const results = pm.response.json();",
+                  "    pm.expect(results.length).to.be.above(0);",
+                  "    pm.expect(results.every(function (record) {",
+                  "        return Array.isArray(record.causeTags) && record.causeTags.some(function (tag) {",
+                  "            return typeof tag === \"string\" && tag.toLowerCase() === \"cleanup\";",
+                  "        });",
+                  "    })).to.be.true;",
+                  "    pm.expect(results.some(function (record) {",
+                  "        return String(record.id) === String(pm.collectionVariables.get(\"listingId\"));",
+                  "    })).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/listings/search?tag=ClEaNuP",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "listings",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "tag",
+                  "value": "ClEaNuP"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "04 - Get Listings By Owner",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Listings belong to the requested owner\", function () {",
+                  "    const results = pm.response.json();",
+                  "    const expectedOwnerId = Number(",
+                  "        pm.collectionVariables.get(\"profileId\")",
+                  "    );",
+                  "",
+                  "    pm.expect(results.length).to.be.above(0);",
+                  "",
+                  "    results.forEach(function (listing) {",
+                  "        pm.expect(listing.ownerId).to.eql(expectedOwnerId);",
+                  "    });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/listings/by-owner/{{profileId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "listings",
+                "by-owner",
+                "{{profileId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "05 - Replace Volunteer Listing",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"PUT returns 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const data = pm.response.json();",
+                  "",
+                  "pm.test(\"Listing ID is preserved\", function () {",
+                  "    pm.expect(data.id).to.eql(",
+                  "        Number(pm.collectionVariables.get(\"listingId\"))",
+                  "    );",
+                  "});",
+                  "",
+                  "pm.test(\"Listing fields are replaced\", function () {",
+                  "    pm.expect(data.title).to.eql(\"River Conservation Drive\");",
+                  "    pm.expect(data.description).to.eql(",
+                  "        \"Sunday 08:00 at the main entrance\"",
+                  "    );",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n    \"title\": \"River Conservation Drive\",\r\n    \"description\": \"Sunday 08:00 at the main entrance\",\r\n    \"causeTags\": [\"cleanup\", \"environment\"],\r\n    \"ownerId\": {{profileId}}\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/listings/{{listingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "listings",
+                "{{listingId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "06 - Patch Volunteer Listing",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"PATCH returns 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const data = pm.response.json();",
+                  "",
+                  "pm.test(\"Title is updated\", function () {",
+                  "    pm.expect(data.title).to.eql(",
+                  "        \"Sunday River Cleanup Drive\"",
+                  "    );",
+                  "});",
+                  "",
+                  "pm.test(\"Other fields are preserved\", function () {",
+                  "    pm.expect(data.description).to.eql(",
+                  "        \"Sunday 08:00 at the main entrance\"",
+                  "    );",
+                  "    pm.expect(data.causeTags).to.include(\"cleanup\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n    \"title\": \"Sunday River Cleanup Drive\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/listings/{{listingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "listings",
+                "{{listingId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "07 - Missing Listing",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"missingListingId\", \"invalid-probe\");",
+                  "function probe(candidate, remaining) {",
+                  "    if (remaining === 0) { throw new Error(\"No unused ID found\"); }",
+                  "    const url = pm.variables.replaceIn(\"{{baseUrl}}/api/listings/\") + candidate;",
+                  "    pm.sendRequest({ url: url, method: \"GET\" }, function (error, response) {",
+                  "        if (error) { throw new Error(\"Missing-ID probe failed: \" + error); }",
+                  "        if (response.code === 404) {",
+                  "            pm.variables.set(\"missingListingId\", String(candidate));",
+                  "        } else if (response.code === 200) {",
+                  "            probe(candidate - 1, remaining - 1);",
+                  "        } else {",
+                  "            throw new Error(\"Unexpected probe status: \" + response.code);",
+                  "        }",
+                  "    });",
+                  "}",
+                  "probe(9007199254740991, 20);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Missing listing returns 404\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/listings/{{missingListingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "listings",
+                "{{missingListingId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "08 - Listing With Missing Owner",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"missingOwnerId\", \"invalid-probe\");",
+                  "function probe(candidate, remaining) {",
+                  "    if (remaining === 0) { throw new Error(\"No unused ID found\"); }",
+                  "    const url = pm.variables.replaceIn(\"{{baseUrl}}/api/profiles/\") + candidate;",
+                  "    pm.sendRequest({ url: url, method: \"GET\" }, function (error, response) {",
+                  "        if (error) { throw new Error(\"Missing-ID probe failed: \" + error); }",
+                  "        if (response.code === 404) {",
+                  "            pm.variables.set(\"missingOwnerId\", String(candidate));",
+                  "        } else if (response.code === 200) {",
+                  "            probe(candidate - 1, remaining - 1);",
+                  "        } else {",
+                  "            throw new Error(\"Unexpected probe status: \" + response.code);",
+                  "        }",
+                  "    });",
+                  "}",
+                  "probe(9007199254740991, 20);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Missing owner returns 404\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n    \"title\": \"Invalid Owner Test\",\r\n    \"description\": \"Testing nonexistent organizer\",\r\n    \"causeTags\": [\"cleanup\"],\r\n    \"ownerId\": {{missingOwnerId}}\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/listings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "listings"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "09 - Invalid Owner ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Invalid owner ID returns 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n    \"ownerId\": 0\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/listings/{{listingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "listings",
+                "{{listingId}}"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "profileId",
+      "value": ""
+    },
+    {
+      "key": "listingId",
+      "value": ""
+    },
+    {
+      "key": "testEmail",
+      "value": ""
+    }
+  ]
+}
