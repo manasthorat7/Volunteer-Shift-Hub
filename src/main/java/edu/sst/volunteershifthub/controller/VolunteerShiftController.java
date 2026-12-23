@@ -1,11 +1,14 @@
 package edu.sst.volunteershifthub.controller;
 
+import edu.sst.volunteershifthub.dto.TrimmedSize;
 import edu.sst.volunteershifthub.dto.VolunteerShiftCreateRequest;
 import edu.sst.volunteershifthub.dto.VolunteerShiftPatchRequest;
 import edu.sst.volunteershifthub.dto.VolunteerShiftReplaceRequest;
 import edu.sst.volunteershifthub.dto.VolunteerShiftResponse;
 import edu.sst.volunteershifthub.service.VolunteerShiftService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Positive;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -41,29 +44,30 @@ public class VolunteerShiftController {
     }
 
     @GetMapping("/{id}")
-    public VolunteerShiftResponse findById(@PathVariable Long id) {
+    public VolunteerShiftResponse findById(@PathVariable @Positive Long id) {
         return service.findById(id);
     }
 
     @PutMapping("/{id}")
-    public VolunteerShiftResponse replace(@PathVariable Long id,
+    public VolunteerShiftResponse replace(@PathVariable @Positive Long id,
             @Valid @RequestBody VolunteerShiftReplaceRequest request) {
         return service.replace(id, request);
     }
 
     @PatchMapping("/{id}")
-    public VolunteerShiftResponse patch(@PathVariable Long id,
+    public VolunteerShiftResponse patch(@PathVariable @Positive Long id,
             @Valid @RequestBody VolunteerShiftPatchRequest request) {
         return service.patch(id, request);
     }
 
     @GetMapping("/search")
-    public List<VolunteerShiftResponse> searchByTag(@RequestParam String tag) {
+    public List<VolunteerShiftResponse> searchByTag(
+            @RequestParam @NotBlank @TrimmedSize(min = 1, max = 40) String tag) {
         return service.searchByTag(tag);
     }
 
     @GetMapping("/by-owner/{ownerId}")
-    public List<VolunteerShiftResponse> findByOwnerId(@PathVariable Long ownerId) {
+    public List<VolunteerShiftResponse> findByOwnerId(@PathVariable @Positive Long ownerId) {
         return service.findByOwnerId(ownerId);
     }
 }

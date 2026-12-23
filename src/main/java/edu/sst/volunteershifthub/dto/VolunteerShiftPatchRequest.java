@@ -3,19 +3,19 @@ package edu.sst.volunteershifthub.dto;
 import com.fasterxml.jackson.annotation.JsonSetter;
 import com.fasterxml.jackson.annotation.Nulls;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 import java.util.List;
 
-/** Omitted fields are preserved. Explicit null is rejected for every field. */
+/** Omitted fields are preserved. Explicit null is rejected for every field. Empty causeTags [] clears tags. */
 public class VolunteerShiftPatchRequest {
-    @Pattern(regexp = "(?s).*\\P{javaWhitespace}.*") @Size(max = 255)
+    @TrimmedSize(min = 2, max = 100)
     private String title;
-    @Pattern(regexp = "(?s).*\\P{javaWhitespace}.*") @Size(max = 2000)
+    @TrimmedSize(min = 5, max = 1000)
     private String description;
-    private List<@NotBlank @Size(max = 255) String> causeTags;
+    @Size(max = 10)
+    private List<@NotBlank @TrimmedSize(min = 1, max = 40) String> causeTags;
     @Positive
     private Long ownerId;
 

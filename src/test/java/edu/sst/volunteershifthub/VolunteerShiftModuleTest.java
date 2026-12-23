@@ -15,6 +15,8 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -73,6 +75,28 @@ class VolunteerShiftModuleTest {
     }
 
     @Test
+    void createAndReplaceAcceptTrimmedBoundaries() throws Exception {
+        String maxTitle = "  " + "a".repeat(100) + "  ";
+        String maxDescription = "  " + "d".repeat(1000) + "  ";
+        String maxTag = "  " + "t".repeat(40) + "  ";
+        String body = """
+                {"title":"%s","description":"%s","causeTags":["%s"],"ownerId":7}
+                """.formatted(maxTitle, maxDescription, maxTag);
+        mvc.perform(post("/api/listings").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated());
+        mvc.perform(put("/api/listings/3").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(3));
+
+        String tenTags = IntStream.range(0, 10)
+                .mapToObj(i -> "\"tag" + i + "\"")
+                .collect(Collectors.joining(","));
+        mvc.perform(post("/api/listings").contentType(MediaType.APPLICATION_JSON).content("""
+                {"title":"ab","description":"12345","causeTags":[%s],"ownerId":7}
+                """.formatted(tenTags)))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
     void listAndRetrieve() throws Exception {
         when(shifts.findAll()).thenReturn(List.of(shift));
         mvc.perform(get("/api/listings")).andExpect(status().isOk())
@@ -103,7 +127,7 @@ class VolunteerShiftModuleTest {
     }
 
     @Test
-    void patchPreservesOmittedFieldsAndChecksOwner() throws Exception {
+    void patchPreservesOmittedFieldsClearsTagsAndChecksOwner() throws Exception {
         mvc.perform(patch("/api/listings/3").contentType(MediaType.APPLICATION_JSON).content("""
                 {"title":"New title"}
                 """)).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(3))
@@ -111,9 +135,13 @@ class VolunteerShiftModuleTest {
                 .andExpect(jsonPath("$.description").value("Saturday 09:00 at the east entrance"))
                 .andExpect(jsonPath("$.causeTags[0]").value("cleanup"));
         mvc.perform(patch("/api/listings/3").contentType(MediaType.APPLICATION_JSON).content("""
+                {"causeTags":[]}
+                """)).andExpect(status().isOk()).andExpect(jsonPath("$.causeTags").isEmpty());
+        assertEquals(List.of(), shift.getCauseTags());
+        mvc.perform(patch("/api/listings/3").contentType(MediaType.APPLICATION_JSON).content("""
                 {"title":"Not applied","ownerId":99}
                 """)).andExpect(status().isNotFound());
-        org.junit.jupiter.api.Assertions.assertEquals("New title", shift.getTitle());
+        assertEquals("New title", shift.getTitle());
         OrganizerProfile newOwner = new OrganizerProfile();
         newOwner.setId(8L);
         when(profiles.findById(8L)).thenReturn(Optional.of(newOwner));
@@ -122,6 +150,16 @@ class VolunteerShiftModuleTest {
                 """)).andExpect(status().isOk()).andExpect(jsonPath("$.ownerId").value(8));
         mvc.perform(patch("/api/listings/99").contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void patchEmptyObjectIsNoOp() throws Exception {
+        mvc.perform(patch("/api/listings/3").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(3))
+                .andExpect(jsonPath("$.title").value("Riverside Sorting Shift"))
+                .andExpect(jsonPath("$.description").value("Saturday 09:00 at the east entrance"))
+                .andExpect(jsonPath("$.ownerId").value(7));
     }
 
     @Test
@@ -155,18 +193,24 @@ class VolunteerShiftModuleTest {
         }
         mvc.perform(patch("/api/listings/3").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"ownerId\":0}")).andExpect(status().isBadRequest());
+        mvc.perform(patch("/api/listings/3").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"ownerId\":-2}")).andExpect(status().isBadRequest());
         verify(shifts, never()).save(any());
     }
 
     @Test
-    void searchUsesWholeTagAndReturnsEmptyWhenAbsent() throws Exception {
+    void searchUsesTrimmedWholeTagAndRejectsInvalid() throws Exception {
         when(shifts.findDistinctByTag("ClEaNuP")).thenReturn(List.of(shift));
-        mvc.perform(get("/api/listings/search").param("tag", "ClEaNuP"))
+        mvc.perform(get("/api/listings/search").param("tag", "  ClEaNuP  "))
                 .andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(3));
         mvc.perform(get("/api/listings/search").param("tag", "clean"))
                 .andExpect(status().isOk()).andExpect(content().json("[]"));
         verify(shifts).findDistinctByTag("clean");
         mvc.perform(get("/api/listings/search").param("tag", " "))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/listings/search").param("tag", "t".repeat(41)))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/listings/search"))
                 .andExpect(status().isBadRequest());
     }
 
@@ -181,14 +225,46 @@ class VolunteerShiftModuleTest {
         mvc.perform(get("/api/listings/by-owner/99")).andExpect(status().isNotFound());
         verify(shifts, never()).findByOwner_Id(99L);
     }
+
+    @Test
+    void invalidPathIdsRejected() throws Exception {
+        for (String id : List.of("0", "-1", "abc")) {
+            mvc.perform(get("/api/listings/" + id)).andExpect(status().isBadRequest());
+            mvc.perform(put("/api/listings/" + id).contentType(MediaType.APPLICATION_JSON).content("""
+                    {"title":"Shift","description":"Meeting","causeTags":[],"ownerId":7}
+                    """)).andExpect(status().isBadRequest());
+            mvc.perform(patch("/api/listings/" + id).contentType(MediaType.APPLICATION_JSON).content("{}"))
+                    .andExpect(status().isBadRequest());
+            mvc.perform(get("/api/listings/by-owner/" + id)).andExpect(status().isBadRequest());
+        }
+        verify(shifts, never()).save(any());
+    }
+
     @Test
     void invalidCreateAndReplaceBodies() throws Exception {
+        String elevenTags = IntStream.range(0, 11)
+                .mapToObj(i -> "\"tag" + i + "\"")
+                .collect(Collectors.joining(","));
+
+        mvc.perform(post("/api/listings").contentType(MediaType.APPLICATION_JSON).content("{bad"))
+                .andExpect(status().isBadRequest());
+
         for (String body : List.of(
                 "{}",
                 "{\"title\":\" \",\"description\":\"Meeting\",\"causeTags\":[],\"ownerId\":7}",
+                "{\"title\":\"  a  \",\"description\":\"Meeting\",\"causeTags\":[],\"ownerId\":7}",
+                "{\"title\":\"\\u2003a\\u2003\",\"description\":\"Meeting\",\"causeTags\":[],\"ownerId\":7}",
+                "{\"title\":\"" + "a".repeat(101) + "\",\"description\":\"Meeting\",\"causeTags\":[],\"ownerId\":7}",
                 "{\"title\":\"Shift\",\"causeTags\":[],\"ownerId\":7}",
+                "{\"title\":\"Shift\",\"description\":\"  1234  \",\"causeTags\":[],\"ownerId\":7}",
+                "{\"title\":\"Shift\",\"description\":\"" + "d".repeat(1001) + "\",\"causeTags\":[],\"ownerId\":7}",
                 "{\"title\":\"Shift\",\"description\":\"Meeting\",\"causeTags\":[\" \"],\"ownerId\":7}",
+                "{\"title\":\"Shift\",\"description\":\"Meeting\",\"causeTags\":[null],\"ownerId\":7}",
+                "{\"title\":\"Shift\",\"description\":\"Meeting\",\"causeTags\":[\"" + "t".repeat(41) + "\"],\"ownerId\":7}",
+                "{\"title\":\"Shift\",\"description\":\"Meeting\",\"causeTags\":[" + elevenTags + "],\"ownerId\":7}",
                 "{\"title\":\"Shift\",\"description\":\"Meeting\",\"causeTags\":[],\"ownerId\":0}",
+                "{\"title\":\"Shift\",\"description\":\"Meeting\",\"causeTags\":[],\"ownerId\":-3}",
+                "{\"title\":\"Shift\",\"description\":\"Meeting\",\"causeTags\":[],\"ownerId\":\"abc\"}",
                 "{\"title\":\"Shift\",\"description\":\"Meeting\",\"ownerId\":7}")) {
             mvc.perform(post("/api/listings").contentType(MediaType.APPLICATION_JSON).content(body))
                     .andExpect(status().isBadRequest());
@@ -199,12 +275,24 @@ class VolunteerShiftModuleTest {
     }
 
     @Test
-    void patchRejectsBlankFieldsAndInvalidTags() throws Exception {
-        for (String body : List.of("{\"title\":\"\\u2003\"}", "{\"description\":\"\"}", "{\"causeTags\":[\" \"]}")) {
+    void patchRejectsBlankTooShortTooLongAndInvalidTags() throws Exception {
+        String elevenTags = IntStream.range(0, 11)
+                .mapToObj(i -> "\"tag" + i + "\"")
+                .collect(Collectors.joining(","));
+
+        for (String body : List.of(
+                "{\"title\":\"\\u2003\"}",
+                "{\"title\":\"  a  \"}",
+                "{\"title\":\"" + "a".repeat(101) + "\"}",
+                "{\"description\":\"\"}",
+                "{\"description\":\"  abcd  \"}",
+                "{\"description\":\"" + "d".repeat(1001) + "\"}",
+                "{\"causeTags\":[\" \"]}",
+                "{\"causeTags\":[\"" + "t".repeat(41) + "\"]}",
+                "{\"causeTags\":[" + elevenTags + "]}")) {
             mvc.perform(patch("/api/listings/3").contentType(MediaType.APPLICATION_JSON).content(body))
                     .andExpect(status().isBadRequest());
         }
-        mvc.perform(get("/api/listings/by-owner/0")).andExpect(status().isBadRequest());
         verify(shifts, never()).save(any());
     }
 

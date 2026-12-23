@@ -3,21 +3,22 @@ package edu.sst.volunteershifthub.dto;
 import com.fasterxml.jackson.annotation.JsonSetter;
 import com.fasterxml.jackson.annotation.Nulls;
 import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import java.util.List;
-import jakarta.validation.constraints.NotBlank;
 
-/** Omitted fields are preserved. Null clears mission; null for other fields is rejected. */
+/** Omitted fields are preserved. Explicit null is rejected for every field. Empty causes [] clears tags. */
 public class OrganizerProfilePatchRequest {
-    @Pattern(regexp = "(?s).*\\P{javaWhitespace}.*") @Size(max = 255)
+    @TrimmedSize(min = 2, max = 100)
     private String organizationName;
-    @Email @Pattern(regexp = "(?s).*\\P{javaWhitespace}.*") @Size(max = 255)
+    @Email @Pattern(regexp = "(?s).*\\P{javaWhitespace}.*") @Size(max = 254)
     private String email;
-    @Size(max = 1000)
+    @TrimmedSize(min = 5, max = 1000)
     private String mission;
-    private List<@NotBlank @Size(max = 255) String> causes;
+    @Size(max = 10)
+    private List<@NotBlank @TrimmedSize(min = 1, max = 40) String> causes;
 
     private boolean organizationNamePresent;
     private boolean emailPresent;
@@ -39,7 +40,7 @@ public class OrganizerProfilePatchRequest {
     }
 
     public String getMission() { return mission; }
-    @JsonSetter
+    @JsonSetter(nulls = Nulls.FAIL)
     public void setMission(String value) {
         mission = value;
         missionPresent = true;

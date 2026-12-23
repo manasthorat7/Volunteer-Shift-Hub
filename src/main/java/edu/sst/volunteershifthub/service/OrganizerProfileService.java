@@ -77,7 +77,11 @@ public class OrganizerProfileService {
         if (tag == null || tag.isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tag must not be blank");
         }
-        return repository.findDistinctByTag(tag).stream().map(this::toResponse).toList();
+        String trimmedTag = tag.strip();
+        if (trimmedTag.length() > 40) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tag must be at most 40 characters");
+        }
+        return repository.findDistinctByTag(trimmedTag).stream().map(this::toResponse).toList();
     }
 
     private OrganizerProfile requireProfile(Long id) {

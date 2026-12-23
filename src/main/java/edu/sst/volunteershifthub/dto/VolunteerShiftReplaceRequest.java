@@ -8,8 +8,8 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 
 public record VolunteerShiftReplaceRequest(
-        @NotBlank @Size(max = 255) String title,
-        @NotBlank @Size(max = 2000) String description,
-        @NotNull List<@NotBlank @Size(max = 255) String> causeTags,
+        @NotBlank @TrimmedSize(min = 2, max = 100) String title,
+        @NotBlank @TrimmedSize(min = 5, max = 1000) String description,
+        @NotNull @Size(max = 10) List<@NotBlank @TrimmedSize(min = 1, max = 40) String> causeTags,
         @NotNull @Positive Long ownerId
 ) {}
