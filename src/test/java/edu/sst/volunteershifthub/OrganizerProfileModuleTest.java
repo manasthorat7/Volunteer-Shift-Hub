@@ -4,6 +4,7 @@ import edu.sst.volunteershifthub.controller.OrganizerProfileController;
 import edu.sst.volunteershifthub.entity.OrganizerProfile;
 import edu.sst.volunteershifthub.repository.OrganizerProfileRepository;
 import edu.sst.volunteershifthub.service.OrganizerProfileService;
+import edu.sst.volunteershifthub.service.OrganizerEmailUniqueness;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.Page;
@@ -40,16 +41,16 @@ class OrganizerProfileModuleTest {
         profile.setMission("Organizes riverside cleanups");
         profile.setCauses(new ArrayList<>(List.of("environment")));
         when(repository.findById(1L)).thenReturn(Optional.of(profile));
-        when(repository.save(any())).thenAnswer(call -> call.getArgument(0));
+        when(repository.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
         when(repository.findDistinctByTag(anyString(), any(Pageable.class)))
                 .thenAnswer(call -> Page.empty(call.getArgument(1)));
         mvc = MockMvcBuilders.standaloneSetup(
-                new OrganizerProfileController(new OrganizerProfileService(repository))).build();
+                new OrganizerProfileController(new OrganizerProfileService(repository, mock(OrganizerEmailUniqueness.class)))).build();
     }
 
     @Test
     void createAndValidate() throws Exception {
-        when(repository.save(any())).thenReturn(profile);
+        when(repository.saveAndFlush(any())).thenReturn(profile);
         mvc.perform(post("/api/profiles").contentType(MediaType.APPLICATION_JSON).content(
                 """
                 {"organizationName":"River Cleanup Collective","email":"river-team@example.test",
@@ -202,7 +203,7 @@ class OrganizerProfileModuleTest {
             mvc.perform(patch("/api/profiles/" + id).contentType(MediaType.APPLICATION_JSON).content("{}"))
                     .andExpect(status().isBadRequest());
         }
-        verify(repository, never()).save(any());
+        verify(repository, never()).saveAndFlush(any());
     }
 
     @Test
@@ -239,7 +240,7 @@ class OrganizerProfileModuleTest {
             mvc.perform(put("/api/profiles/1").contentType(MediaType.APPLICATION_JSON).content(body))
                     .andExpect(status().isBadRequest());
         }
-        verify(repository, never()).save(any());
+        verify(repository, never()).saveAndFlush(any());
     }
 
     @Test
@@ -283,7 +284,7 @@ class OrganizerProfileModuleTest {
             mvc.perform(patch("/api/profiles/1").contentType(MediaType.APPLICATION_JSON).content(body))
                     .andExpect(status().isBadRequest());
         }
-        verify(repository, never()).save(any());
+        verify(repository, never()).saveAndFlush(any());
     }
 
     @Test
@@ -300,7 +301,7 @@ class OrganizerProfileModuleTest {
         mvc.perform(patch("/api/profiles/1").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"email\":\"OTHER@example.test\"}"))
                 .andExpect(status().isConflict());
-        verify(repository, never()).save(any());
+        verify(repository, never()).saveAndFlush(any());
     }
 
     @Test
@@ -312,6 +313,6 @@ class OrganizerProfileModuleTest {
         assertEquals("River Cleanup Collective", profile.getOrganizationName());
         assertEquals("river-team@example.test", profile.getEmail());
         assertEquals("Organizes riverside cleanups", profile.getMission());
-        verify(repository, never()).save(any());
+        verify(repository, never()).saveAndFlush(any());
     }
 }

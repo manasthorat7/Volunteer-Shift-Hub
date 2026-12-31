@@ -9,10 +9,11 @@ import edu.sst.volunteershifthub.entity.OrganizerProfile;
 import edu.sst.volunteershifthub.entity.VolunteerShift;
 import edu.sst.volunteershifthub.repository.OrganizerProfileRepository;
 import edu.sst.volunteershifthub.repository.VolunteerShiftRepository;
-import org.springframework.http.HttpStatus;
+import edu.sst.volunteershifthub.exception.OrganizerProfileNotFoundException;
+import edu.sst.volunteershifthub.exception.VolunteerShiftNotFoundException;
+import edu.sst.volunteershifthub.exception.InvalidRequestException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -79,11 +80,11 @@ public class VolunteerShiftService {
     @Transactional(readOnly = true)
     public VolunteerShiftPageResponse searchByTag(String tag, int page, int size) {
         if (tag == null || tag.isBlank()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tag must not be blank");
+            throw new InvalidRequestException("Tag must not be blank");
         }
         String trimmedTag = tag.strip();
         if (trimmedTag.length() > 40) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tag must be at most 40 characters");
+            throw new InvalidRequestException("Tag must be at most 40 characters");
         }
         return VolunteerShiftPageResponse.from(
                 PageQueries.fetch(page, size, p -> shifts.findDistinctByTag(trimmedTag, p)).map(this::toResponse));
@@ -98,15 +99,15 @@ public class VolunteerShiftService {
 
     private VolunteerShift requireShift(Long id) {
         return shifts.findById(id).orElseThrow(() ->
-                new ResponseStatusException(HttpStatus.NOT_FOUND, "Volunteer shift not found"));
+                new VolunteerShiftNotFoundException("Volunteer shift not found"));
     }
 
     private OrganizerProfile requireOwner(Long id) {
         if (id == null || id <= 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Owner ID must be positive");
+            throw new InvalidRequestException("Owner ID must be positive");
         }
         return profiles.findById(id).orElseThrow(() ->
-                new ResponseStatusException(HttpStatus.NOT_FOUND, "Organizer profile not found"));
+                new OrganizerProfileNotFoundException("Organizer profile not found"));
     }
 
     private List<String> copyTags(List<String> tags) {

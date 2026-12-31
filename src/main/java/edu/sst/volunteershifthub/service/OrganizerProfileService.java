@@ -7,10 +7,12 @@ import edu.sst.volunteershifthub.dto.OrganizerProfileReplaceRequest;
 import edu.sst.volunteershifthub.dto.OrganizerProfileResponse;
 import edu.sst.volunteershifthub.entity.OrganizerProfile;
 import edu.sst.volunteershifthub.repository.OrganizerProfileRepository;
-import org.springframework.http.HttpStatus;
+import edu.sst.volunteershifthub.exception.OrganizerProfileNotFoundException;
+import edu.sst.volunteershifthub.exception.DuplicateOrganizerProfileEmailException;
+import edu.sst.volunteershifthub.exception.InvalidRequestException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -20,9 +22,11 @@ import java.util.List;
 public class OrganizerProfileService {
 
     private final OrganizerProfileRepository repository;
+    private final OrganizerEmailUniqueness emailUniqueness;
 
-    public OrganizerProfileService(OrganizerProfileRepository repository) {
+    public OrganizerProfileService(OrganizerProfileRepository repository, OrganizerEmailUniqueness emailUniqueness) {
         this.repository = repository;
+        this.emailUniqueness = emailUniqueness;
     }
 
     public OrganizerProfileResponse create(OrganizerProfileCreateRequest request) {
@@ -32,7 +36,7 @@ public class OrganizerProfileService {
         profile.setEmail(request.email());
         profile.setMission(request.mission());
         profile.setCauses(copyCauses(request.causes()));
-        return toResponse(repository.save(profile));
+        return toResponse(saveProfile(profile));
     }
 
     @Transactional(readOnly = true)
@@ -53,7 +57,7 @@ public class OrganizerProfileService {
         profile.setEmail(request.email());
         profile.setMission(request.mission());
         profile.setCauses(copyCauses(request.causes()));
-        return toResponse(repository.save(profile));
+        return toResponse(saveProfile(profile));
     }
 
     public OrganizerProfileResponse patch(Long id, OrganizerProfilePatchRequest request) {
@@ -71,17 +75,17 @@ public class OrganizerProfileService {
         if (request.hasCauses()) {
             profile.setCauses(copyCauses(request.getCauses()));
         }
-        return toResponse(repository.save(profile));
+        return toResponse(saveProfile(profile));
     }
 
     @Transactional(readOnly = true)
     public OrganizerProfilePageResponse searchByTag(String tag, int page, int size) {
         if (tag == null || tag.isBlank()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tag must not be blank");
+            throw new InvalidRequestException("Tag must not be blank");
         }
         String trimmedTag = tag.strip();
         if (trimmedTag.length() > 40) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tag must be at most 40 characters");
+            throw new InvalidRequestException("Tag must be at most 40 characters");
         }
         return OrganizerProfilePageResponse.from(
                 PageQueries.fetch(page, size, p -> repository.findDistinctByTag(trimmedTag, p)).map(this::toResponse));
@@ -89,15 +93,26 @@ public class OrganizerProfileService {
 
     private OrganizerProfile requireProfile(Long id) {
         return repository.findById(id).orElseThrow(() ->
-                new ResponseStatusException(HttpStatus.NOT_FOUND, "Organizer profile not found"));
+                new OrganizerProfileNotFoundException("Organizer profile not found"));
     }
 
     private void checkEmail(String email, Long currentId) {
         repository.findByEmailIgnoreCase(email).ifPresent(existing -> {
             if (!existing.getId().equals(currentId)) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "Email already exists");
+                throw new DuplicateOrganizerProfileEmailException("Email already exists");
             }
         });
+    }
+
+    private OrganizerProfile saveProfile(OrganizerProfile profile) {
+        try {
+            return repository.saveAndFlush(profile);
+        } catch (DataIntegrityViolationException ex) {
+            if (emailUniqueness.isDuplicateEmail(ex)) {
+                throw new DuplicateOrganizerProfileEmailException("Email already exists", ex);
+            }
+            throw ex;
+        }
     }
 
     private List<String> copyCauses(List<String> causes) {

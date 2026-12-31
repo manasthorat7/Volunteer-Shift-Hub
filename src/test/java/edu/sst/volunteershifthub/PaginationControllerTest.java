@@ -7,6 +7,7 @@ import edu.sst.volunteershifthub.entity.VolunteerShift;
 import edu.sst.volunteershifthub.repository.OrganizerProfileRepository;
 import edu.sst.volunteershifthub.repository.VolunteerShiftRepository;
 import edu.sst.volunteershifthub.service.OrganizerProfileService;
+import edu.sst.volunteershifthub.service.OrganizerEmailUniqueness;
 import edu.sst.volunteershifthub.service.VolunteerShiftService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -44,7 +45,7 @@ class PaginationControllerTest {
         owner.setId(7L);
         when(profiles.findById(7L)).thenReturn(Optional.of(owner));
         mvc = MockMvcBuilders.standaloneSetup(
-                new OrganizerProfileController(new OrganizerProfileService(profiles)),
+                new OrganizerProfileController(new OrganizerProfileService(profiles, mock(OrganizerEmailUniqueness.class))),
                 new VolunteerShiftController(new VolunteerShiftService(shifts, profiles))).build();
     }
 
