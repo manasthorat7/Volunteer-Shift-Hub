@@ -111,7 +111,7 @@ public class VolunteerShiftService {
     }
 
     private List<String> copyTags(List<String> tags) {
-        return tags == null ? new ArrayList<>() : new ArrayList<>(tags);
+        return tags == null ? new ArrayList<>() : new ArrayList<>(tags.stream().map(String::strip).toList());
     }
 
     private VolunteerShiftResponse toResponse(VolunteerShift shift) {

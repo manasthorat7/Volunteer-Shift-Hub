@@ -116,7 +116,7 @@ public class OrganizerProfileService {
     }
 
     private List<String> copyCauses(List<String> causes) {
-        return causes == null ? new ArrayList<>() : new ArrayList<>(causes);
+        return causes == null ? new ArrayList<>() : new ArrayList<>(causes.stream().map(String::strip).toList());
     }
 
     private OrganizerProfileResponse toResponse(OrganizerProfile profile) {

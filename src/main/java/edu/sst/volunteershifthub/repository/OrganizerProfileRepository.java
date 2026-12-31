@@ -13,7 +13,7 @@ public interface OrganizerProfileRepository extends JpaRepository<OrganizerProfi
 
     Optional<OrganizerProfile> findByEmailIgnoreCase(String email);
 
-    @Query(value = "SELECT DISTINCT o FROM OrganizerProfile o JOIN o.causes c WHERE LOWER(c) = LOWER(:tag)",
-            countQuery = "SELECT COUNT(DISTINCT o.id) FROM OrganizerProfile o JOIN o.causes c WHERE LOWER(c) = LOWER(:tag)")
+    @Query(value = "SELECT DISTINCT o FROM OrganizerProfile o JOIN o.causes c WHERE LOWER(TRIM(c)) = LOWER(:tag)",
+            countQuery = "SELECT COUNT(DISTINCT o.id) FROM OrganizerProfile o JOIN o.causes c WHERE LOWER(TRIM(c)) = LOWER(:tag)")
     Page<OrganizerProfile> findDistinctByTag(@Param("tag") String tag, Pageable pageable);
 }

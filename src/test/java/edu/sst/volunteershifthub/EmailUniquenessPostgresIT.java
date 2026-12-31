@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.util.List;
 import java.util.Locale;
@@ -33,6 +34,7 @@ class EmailUniquenessPostgresIT {
     @Autowired private OrganizerProfileService service;
     @Autowired private OrganizerEmailUniqueness uniqueness;
     @Autowired private TransactionTemplate transactions;
+    @Autowired private JdbcTemplate jdbc;
 
     private OrganizerProfileCreateRequest request(String email) {
         return new OrganizerProfileCreateRequest("Test organizer", email, "Test mission", List.of("test"));
@@ -71,6 +73,24 @@ class EmailUniquenessPostgresIT {
             if (second != null) profiles.deleteById(second);
             profiles.deleteById(first);
         }
+    }
+
+    @Test
+    void initializationFailsWithoutChangingConflictingRecords() {
+        // A transaction-local temporary table shadows the application table.
+        var failure = assertThrows(IllegalStateException.class, () ->
+                transactions.executeWithoutResult(status -> {
+                    jdbc.execute("CREATE TEMP TABLE organizer_profiles (email text) ON COMMIT DROP");
+                    jdbc.update("INSERT INTO organizer_profiles(email) VALUES (?), (?)",
+                            "duplicate@example.test", "DUPLICATE@example.test");
+                    try {
+                        uniqueness.run(null);
+                    } finally {
+                        status.setRollbackOnly();
+                    }
+                }));
+        assertTrue(failure.getMessage().contains("uniqueness"));
+        assertNotNull(failure.getCause());
     }
 
     @Test

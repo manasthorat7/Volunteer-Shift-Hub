@@ -90,6 +90,20 @@ class PaginationPostgresIT {
         assertEquals(shifts.count(), shiftService.findAll(0, 2).totalElements());
     }
 
+    @Test
+    void searchesTrimmedTagsAsCompleteValues() {
+        String tag = "trim-" + UUID.randomUUID().toString().substring(0, 20);
+        OrganizerProfile owner = saveProfile(UUID.randomUUID().toString(), 1, List.of("  " + tag + "  "));
+        VolunteerShift shift = saveShift(owner, List.of("  " + tag + "  "));
+        entityManager.clear();
+        assertEquals(List.of(owner.getId()), profileService.searchByTag(tag.toUpperCase(Locale.ROOT), 0, 10)
+                .content().stream().map(p -> p.id()).toList());
+        assertEquals(List.of(shift.getId()), shiftService.searchByTag(tag.toUpperCase(Locale.ROOT), 0, 10)
+                .content().stream().map(s -> s.id()).toList());
+        assertTrue(profileService.searchByTag(tag.substring(0, 10), 0, 10).content().isEmpty());
+        assertTrue(shiftService.searchByTag(tag.substring(0, 10), 0, 10).content().isEmpty());
+    }
+
     private OrganizerProfile saveProfile(String unique, int number, List<String> tags) {
         OrganizerProfile profile = new OrganizerProfile();
         profile.setOrganizationName("Pagination " + number);

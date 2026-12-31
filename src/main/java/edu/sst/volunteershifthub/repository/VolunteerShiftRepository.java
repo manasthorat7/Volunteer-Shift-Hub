@@ -10,8 +10,8 @@ import org.springframework.data.domain.Pageable;
 
 public interface VolunteerShiftRepository extends JpaRepository<VolunteerShift, Long> {
 
-    @Query(value = "SELECT DISTINCT s FROM VolunteerShift s JOIN s.causeTags t WHERE LOWER(t) = LOWER(:tag)",
-            countQuery = "SELECT COUNT(DISTINCT s.id) FROM VolunteerShift s JOIN s.causeTags t WHERE LOWER(t) = LOWER(:tag)")
+    @Query(value = "SELECT DISTINCT s FROM VolunteerShift s JOIN s.causeTags t WHERE LOWER(TRIM(t)) = LOWER(:tag)",
+            countQuery = "SELECT COUNT(DISTINCT s.id) FROM VolunteerShift s JOIN s.causeTags t WHERE LOWER(TRIM(t)) = LOWER(:tag)")
     Page<VolunteerShift> findDistinctByTag(@Param("tag") String tag, Pageable pageable);
 
     Page<VolunteerShift> findByOwner_Id(Long ownerId, Pageable pageable);
