@@ -1,6 +1,7 @@
 package edu.sst.volunteershifthub.service;
 
 import edu.sst.volunteershifthub.dto.OrganizerProfileCreateRequest;
+import edu.sst.volunteershifthub.dto.OrganizerProfilePageResponse;
 import edu.sst.volunteershifthub.dto.OrganizerProfilePatchRequest;
 import edu.sst.volunteershifthub.dto.OrganizerProfileReplaceRequest;
 import edu.sst.volunteershifthub.dto.OrganizerProfileResponse;
@@ -35,8 +36,9 @@ public class OrganizerProfileService {
     }
 
     @Transactional(readOnly = true)
-    public List<OrganizerProfileResponse> findAll() {
-        return repository.findAll().stream().map(this::toResponse).toList();
+    public OrganizerProfilePageResponse findAll(int page, int size) {
+        return OrganizerProfilePageResponse.from(
+                PageQueries.fetch(page, size, repository::findAll).map(this::toResponse));
     }
 
     @Transactional(readOnly = true)
@@ -73,7 +75,7 @@ public class OrganizerProfileService {
     }
 
     @Transactional(readOnly = true)
-    public List<OrganizerProfileResponse> searchByTag(String tag) {
+    public OrganizerProfilePageResponse searchByTag(String tag, int page, int size) {
         if (tag == null || tag.isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tag must not be blank");
         }
@@ -81,7 +83,8 @@ public class OrganizerProfileService {
         if (trimmedTag.length() > 40) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tag must be at most 40 characters");
         }
-        return repository.findDistinctByTag(trimmedTag).stream().map(this::toResponse).toList();
+        return OrganizerProfilePageResponse.from(
+                PageQueries.fetch(page, size, p -> repository.findDistinctByTag(trimmedTag, p)).map(this::toResponse));
     }
 
     private OrganizerProfile requireProfile(Long id) {

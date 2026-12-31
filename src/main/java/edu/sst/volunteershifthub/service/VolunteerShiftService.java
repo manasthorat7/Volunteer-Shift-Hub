@@ -1,6 +1,7 @@
 package edu.sst.volunteershifthub.service;
 
 import edu.sst.volunteershifthub.dto.VolunteerShiftCreateRequest;
+import edu.sst.volunteershifthub.dto.VolunteerShiftPageResponse;
 import edu.sst.volunteershifthub.dto.VolunteerShiftPatchRequest;
 import edu.sst.volunteershifthub.dto.VolunteerShiftReplaceRequest;
 import edu.sst.volunteershifthub.dto.VolunteerShiftResponse;
@@ -39,8 +40,8 @@ public class VolunteerShiftService {
     }
 
     @Transactional(readOnly = true)
-    public List<VolunteerShiftResponse> findAll() {
-        return shifts.findAll().stream().map(this::toResponse).toList();
+    public VolunteerShiftPageResponse findAll(int page, int size) {
+        return VolunteerShiftPageResponse.from(PageQueries.fetch(page, size, shifts::findAll).map(this::toResponse));
     }
 
     @Transactional(readOnly = true)
@@ -76,7 +77,7 @@ public class VolunteerShiftService {
     }
 
     @Transactional(readOnly = true)
-    public List<VolunteerShiftResponse> searchByTag(String tag) {
+    public VolunteerShiftPageResponse searchByTag(String tag, int page, int size) {
         if (tag == null || tag.isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tag must not be blank");
         }
@@ -84,13 +85,15 @@ public class VolunteerShiftService {
         if (trimmedTag.length() > 40) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Tag must be at most 40 characters");
         }
-        return shifts.findDistinctByTag(trimmedTag).stream().map(this::toResponse).toList();
+        return VolunteerShiftPageResponse.from(
+                PageQueries.fetch(page, size, p -> shifts.findDistinctByTag(trimmedTag, p)).map(this::toResponse));
     }
 
     @Transactional(readOnly = true)
-    public List<VolunteerShiftResponse> findByOwnerId(Long ownerId) {
+    public VolunteerShiftPageResponse findByOwnerId(Long ownerId, int page, int size) {
         requireOwner(ownerId);
-        return shifts.findByOwner_Id(ownerId).stream().map(this::toResponse).toList();
+        return VolunteerShiftPageResponse.from(
+                PageQueries.fetch(page, size, p -> shifts.findByOwner_Id(ownerId, p)).map(this::toResponse));
     }
 
     private VolunteerShift requireShift(Long id) {

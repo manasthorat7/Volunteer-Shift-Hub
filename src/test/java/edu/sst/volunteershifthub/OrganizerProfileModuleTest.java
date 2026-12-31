@@ -6,6 +6,9 @@ import edu.sst.volunteershifthub.repository.OrganizerProfileRepository;
 import edu.sst.volunteershifthub.service.OrganizerProfileService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -38,6 +41,8 @@ class OrganizerProfileModuleTest {
         profile.setCauses(new ArrayList<>(List.of("environment")));
         when(repository.findById(1L)).thenReturn(Optional.of(profile));
         when(repository.save(any())).thenAnswer(call -> call.getArgument(0));
+        when(repository.findDistinctByTag(anyString(), any(Pageable.class)))
+                .thenAnswer(call -> Page.empty(call.getArgument(1)));
         mvc = MockMvcBuilders.standaloneSetup(
                 new OrganizerProfileController(new OrganizerProfileService(repository))).build();
     }
@@ -162,8 +167,8 @@ class OrganizerProfileModuleTest {
     @Test
     void searchDelegatesTrimmedTagAndRejectsInvalid() throws Exception {
         mvc.perform(get("/api/profiles/search").param("tag", "  viron  "))
-                .andExpect(status().isOk()).andExpect(content().json("[]"));
-        verify(repository).findDistinctByTag("viron");
+                .andExpect(status().isOk()).andExpect(jsonPath("$.content").isEmpty());
+        verify(repository).findDistinctByTag(eq("viron"), any(Pageable.class));
         mvc.perform(get("/api/profiles/search").param("tag", " "))
                 .andExpect(status().isBadRequest());
         mvc.perform(get("/api/profiles/search").param("tag", "t".repeat(41)))
@@ -173,15 +178,17 @@ class OrganizerProfileModuleTest {
 
     @Test
     void readsAndSearch() throws Exception {
-        when(repository.findAll()).thenReturn(List.of(profile));
-        when(repository.findDistinctByTag("EnViRoNmEnT")).thenReturn(List.of(profile));
-        mvc.perform(get("/api/profiles")).andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(1));
+        when(repository.findAll(any(Pageable.class)))
+                .thenAnswer(call -> new PageImpl<>(List.of(profile), call.getArgument(0), 1));
+        when(repository.findDistinctByTag(eq("EnViRoNmEnT"), any(Pageable.class)))
+                .thenAnswer(call -> new PageImpl<>(List.of(profile), call.getArgument(1), 1));
+        mvc.perform(get("/api/profiles")).andExpect(status().isOk()).andExpect(jsonPath("$.content[0].id").value(1));
         mvc.perform(get("/api/profiles/1")).andExpect(status().isOk());
         mvc.perform(get("/api/profiles/99")).andExpect(status().isNotFound());
         mvc.perform(get("/api/profiles/search").param("tag", "EnViRoNmEnT"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(1));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.content[0].id").value(1));
         mvc.perform(get("/api/profiles/search").param("tag", "unknown"))
-                .andExpect(status().isOk()).andExpect(content().json("[]"));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.content").isEmpty());
     }
 
     @Test

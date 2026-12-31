@@ -8,6 +8,9 @@ import edu.sst.volunteershifthub.repository.VolunteerShiftRepository;
 import edu.sst.volunteershifthub.service.VolunteerShiftService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -53,6 +56,10 @@ class VolunteerShiftModuleTest {
             }
             return saved;
         });
+        when(shifts.findDistinctByTag(anyString(), any(Pageable.class)))
+                .thenAnswer(call -> Page.empty(call.getArgument(1)));
+        when(shifts.findByOwner_Id(anyLong(), any(Pageable.class)))
+                .thenAnswer(call -> Page.empty(call.getArgument(1)));
         mvc = MockMvcBuilders.standaloneSetup(
                 new VolunteerShiftController(new VolunteerShiftService(shifts, profiles))).build();
     }
@@ -98,9 +105,10 @@ class VolunteerShiftModuleTest {
 
     @Test
     void listAndRetrieve() throws Exception {
-        when(shifts.findAll()).thenReturn(List.of(shift));
+        when(shifts.findAll(any(Pageable.class)))
+                .thenAnswer(call -> new PageImpl<>(List.of(shift), call.getArgument(0), 1));
         mvc.perform(get("/api/listings")).andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].id").value(3));
+                .andExpect(jsonPath("$.content[0].id").value(3));
         mvc.perform(get("/api/listings/3")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.ownerId").value(7));
         mvc.perform(get("/api/listings/99")).andExpect(status().isNotFound());
@@ -200,12 +208,13 @@ class VolunteerShiftModuleTest {
 
     @Test
     void searchUsesTrimmedWholeTagAndRejectsInvalid() throws Exception {
-        when(shifts.findDistinctByTag("ClEaNuP")).thenReturn(List.of(shift));
+        when(shifts.findDistinctByTag(eq("ClEaNuP"), any(Pageable.class)))
+                .thenAnswer(call -> new PageImpl<>(List.of(shift), call.getArgument(1), 1));
         mvc.perform(get("/api/listings/search").param("tag", "  ClEaNuP  "))
-                .andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(3));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.content[0].id").value(3));
         mvc.perform(get("/api/listings/search").param("tag", "clean"))
-                .andExpect(status().isOk()).andExpect(content().json("[]"));
-        verify(shifts).findDistinctByTag("clean");
+                .andExpect(status().isOk()).andExpect(jsonPath("$.content").isEmpty());
+        verify(shifts).findDistinctByTag(eq("clean"), any(Pageable.class));
         mvc.perform(get("/api/listings/search").param("tag", " "))
                 .andExpect(status().isBadRequest());
         mvc.perform(get("/api/listings/search").param("tag", "t".repeat(41)))
@@ -216,14 +225,15 @@ class VolunteerShiftModuleTest {
 
     @Test
     void ownerLookupDistinguishesEmptyAndUnknown() throws Exception {
-        when(shifts.findByOwner_Id(7L)).thenReturn(List.of(shift));
+        when(shifts.findByOwner_Id(eq(7L), any(Pageable.class)))
+                .thenAnswer(call -> new PageImpl<>(List.of(shift), call.getArgument(1), 1));
         when(profiles.findById(8L)).thenReturn(Optional.of(new OrganizerProfile()));
         mvc.perform(get("/api/listings/by-owner/7")).andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].id").value(3));
+                .andExpect(jsonPath("$.content[0].id").value(3));
         mvc.perform(get("/api/listings/by-owner/8")).andExpect(status().isOk())
-                .andExpect(content().json("[]"));
+                .andExpect(jsonPath("$.content").isEmpty());
         mvc.perform(get("/api/listings/by-owner/99")).andExpect(status().isNotFound());
-        verify(shifts, never()).findByOwner_Id(99L);
+        verify(shifts, never()).findByOwner_Id(eq(99L), any(Pageable.class));
     }
 
     @Test
