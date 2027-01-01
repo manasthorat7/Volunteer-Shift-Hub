@@ -1,59 +1,40 @@
 # Volunteer Shift Hub
 
-Volunteer Shift Hub is a Spring Boot REST API for maintaining organizer profiles and their volunteer opportunities. It brings organizer contact details, missions, and listings into a searchable directory. Each listing belongs to one existing organizer, and an organizer can own multiple listings.
+Volunteer Shift Hub is a Spring Boot REST API for a directory of volunteer organizers and their shift listings. Each listing belongs to one existing organizer. The Lab 02 scope established persisted CRUD, DTOs, tag search and owner lookup. Lab 03 adds request validation, database pagination, custom exceptions and standardized error responses.
 
-## Technology stack
+## Technology
 
-- Java 25 and Spring Boot 4.1.2
-- Spring MVC, Spring Data JPA, Hibernate, and Jakarta Bean Validation
-- PostgreSQL for persistence
-- Maven Wrapper with Maven 3.10.0
-- Lombok for entity accessors and constructors
-- JUnit, Mockito, and MockMvc for automated tests
-
-Spring Boot manages the versions of its dependency starters and their transitive libraries.
+Java 25, Spring Boot 4.1.2, Spring MVC, Spring Data JPA, Hibernate, Jakarta Bean Validation, PostgreSQL, Lombok, Maven 3.10.0 via Maven Wrapper 3.3.4, JUnit, Mockito and MockMvc.
 
 ## Architecture
 
+Controllers bind and validate HTTP requests. Transactional services enforce business rules, resolve owners and map entities to response DTOs. Repositories perform parameterized JPA queries and database pagination. Entities map generated IDs, the organizer-to-listing relationship and tag collections to PostgreSQL. Separate create, replace, patch and response DTOs keep persistence objects outside the API. Four custom exceptions and a global controller advice produce standardized errors.
+
 ~~~text
-.gitattributes
-.gitignore
-README.md
-.mvn/wrapper/maven-wrapper.properties
-mvnw
-mvnw.cmd
-pom.xml
-postman/Volunteer-Shift-Hub.postman_collection.json
-src/
-  main/
-    java/edu/sst/volunteershifthub/
-      VolunteerShiftHubApplication.java
-      controller/
-      service/
-      repository/
-      entity/
-      dto/
-    resources/application.properties
-  test/java/edu/sst/volunteershifthub/
-    OrganizerProfileModuleTest.java
-    VolunteerShiftModuleTest.java
+.mvn/wrapper/          Maven wrapper configuration
+postman/               Postman collection
+docs/                  Compliance audit
+src/main/java/edu/sst/volunteershifthub/
+  VolunteerShiftHubApplication.java
+  config/              Strict JSON configuration
+  controller/          REST routes
+  dto/                 Requests, responses and validation
+  entity/              JPA mappings
+  exception/           Business exceptions and global advice
+  repository/          JPA queries
+  service/             Transactions, pagination and email index initialization
+src/main/resources/application.properties
+src/test/java/edu/sst/volunteershifthub/  Unit, MVC and PostgreSQL tests
+mvnw, mvnw.cmd, pom.xml
 ~~~
 
-| Package | Responsibility |
-|---|---|
-| `controller` | Maps HTTP routes and validates request bodies |
-| `service` | Applies business rules, resolves owners, and maps DTOs to and from entities |
-| `repository` | Provides JPA persistence and search queries |
-| `entity` | Maps profiles, listings, relationships, and tag collections |
-| `dto` | Defines the request and response data exposed by the API |
+## Prerequisites
 
-There is no custom exception package. Services use Spring's `ResponseStatusException` for missing records, conflicts, and invalid search input.
+Install JDK 25, PostgreSQL and Git. The included Maven Wrapper downloads Maven on first use. Postman Desktop or Newman can run the optional manual API collection.
 
-Both entities use generated identity IDs. A listing has a required many-to-one relationship to its organizer through the `owner_id` foreign key. Organizer causes and listing tags are persisted in separate element-collection tables.
+## PostgreSQL setup
 
-## Database setup
-
-Install PostgreSQL and connect to an administrative database with `psql`. For a new local installation, create a dedicated application login and database. Enter a password when prompted.
+For a new local database, connect to PostgreSQL as an administrator using psql and run the following. Enter the application password at the prompt.
 
 ~~~sql
 CREATE ROLE volunteer_app LOGIN;
@@ -63,50 +44,75 @@ CREATE DATABASE volunteershifthub OWNER volunteer_app;
 GRANT USAGE, CREATE ON SCHEMA public TO volunteer_app;
 ~~~
 
-For an existing database, use an application role with access to the mapped tables and sequences and permission to perform the required schema updates. Coordinate ownership and grants with the database administrator.
+The application role must own or have the necessary privileges on existing tables and sequences and be able to create and manage indexes. Coordinate existing database permissions with its administrator. Hibernate uses ddl-auto=update. Back up existing data before running against an established database.
 
-The application reads `DB_PASSWORD` from the environment. The properties file supplies the default JDBC URL and username directly. To override them, use Spring's `SPRING_DATASOURCE_URL` and `SPRING_DATASOURCE_USERNAME` environment variables.
+At startup the application creates and verifies a unique index on LOWER(email). Existing case-insensitive duplicates or insufficient permissions cause startup to fail. Resolve duplicates deliberately with the database owner. No records are silently removed.
 
-Set these in the PowerShell terminal that will launch the application. Replace the example role and connection details with your own.
+## Secure configuration
+
+The properties file specifies the local JDBC URL and role, and reads the password from the process environment.
+
+~~~properties
+spring.datasource.url=jdbc:postgresql://localhost:5432/volunteershifthub
+spring.datasource.username=volunteer_app
+spring.datasource.password=${DB_PASSWORD}
+spring.jpa.hibernate.ddl-auto=update
+~~~
+
+In PowerShell, set the password in the terminal that will run the application or tests. The secure prompt avoids placing the password in command history.
 
 ~~~powershell
-$env:SPRING_DATASOURCE_URL = 'jdbc:postgresql://localhost:5432/volunteershifthub'
-$env:SPRING_DATASOURCE_USERNAME = 'volunteer_app'
 $env:DB_PASSWORD = [System.Net.NetworkCredential]::new('', (Read-Host 'Database password' -AsSecureString)).Password
 ~~~
 
-Keep passwords and other credentials out of Git. Hibernate uses `spring.jpa.hibernate.ddl-auto=update`, which updates mapped schema objects on startup. Back up existing data before starting against an established database. This setting does not maintain versioned migrations.
+Override the URL or username when needed with SPRING_DATASOURCE_URL and SPRING_DATASOURCE_USERNAME. Spring Boot does not automatically load .env. If you already keep DB_PASSWORD in an ignored local .env file with a single DB_PASSWORD=value line, load that value into the current process without displaying it.
+
+~~~powershell
+$line = Get-Content -LiteralPath .env | Where-Object { $_.StartsWith('DB_PASSWORD=') } | Select-Object -First 1
+if (-not $line) { throw 'DB_PASSWORD is missing from .env' }
+$env:DB_PASSWORD = $line.Substring(12)
+Remove-Variable line
+~~~
+
+Never commit credentials or share the local file. Remove the environment variable when finished with the session using Remove-Item Env:DB_PASSWORD.
 
 ## Run locally
 
-Install JDK 25, set `JAVA_HOME` to the JDK directory, and prepare the database as described above. From the repository root, check the tool versions and start the application.
+From the repository root, with the database configured and DB_PASSWORD set in the same terminal
 
 ~~~powershell
 $env:JAVA_HOME
 java -version
 javac -version
-.\mvnw.cmd -version
+.\mvnw.cmd clean test package
 .\mvnw.cmd spring-boot:run
 ~~~
 
-The default base URL is `http://localhost:8080`. The wrapper downloads its Maven distribution on first use if it is not already cached. On macOS or Linux, use `./mvnw` with the same arguments.
+The default base URL is http://localhost:8080. On macOS or Linux use ./mvnw with the same arguments.
 
 ## API reference
 
-Send request bodies as `application/json`. IDs in examples are illustrative. Use the IDs returned by creation.
+Send JSON bodies with Content-Type application/json. IDs in examples are illustrative. Capture IDs from successful creation responses.
 
-### Organizer profiles
+| Method and path | Purpose / input | Success | Relevant errors |
+|---|---|---:|---|
+| POST /api/profiles | Create profile, full body | 201 | 400, 409 |
+| GET /api/profiles | List profiles, page and size | 200 | 400 |
+| GET /api/profiles/{id} | Retrieve profile | 200 | 400, 404 |
+| PUT /api/profiles/{id} | Replace profile, full body | 200 | 400, 404, 409 |
+| PATCH /api/profiles/{id} | Update supplied fields | 200 | 400, 404, 409 |
+| GET /api/profiles/search | Search by tag, page and size | 200 | 400 |
+| POST /api/listings | Create listing, full body | 201 | 400, 404 |
+| GET /api/listings | List listings, page and size | 200 | 400 |
+| GET /api/listings/{id} | Retrieve listing | 200 | 400, 404 |
+| PUT /api/listings/{id} | Replace listing, full body | 200 | 400, 404 |
+| PATCH /api/listings/{id} | Update supplied fields | 200 | 400, 404 |
+| GET /api/listings/search | Search by tag, page and size | 200 | 400 |
+| GET /api/listings/by-owner/{ownerId} | List an existing owner's listings, page and size | 200 | 400, 404 |
 
-| Method and path | Purpose | Success | Relevant errors |
-|---|---|---|---|
-| POST `/api/profiles` | Create a profile | 201 | 400, 409 |
-| GET `/api/profiles` | List profiles | 200 | |
-| GET `/api/profiles/{id}` | Retrieve a profile | 200 | 404 |
-| PUT `/api/profiles/{id}` | Replace editable fields | 200 | 400, 404, 409 |
-| PATCH `/api/profiles/{id}` | Update supplied fields | 200 | 400, 404, 409 |
-| GET `/api/profiles/search?tag=environment` | Find profiles by complete tag | 200 | 400 |
+Search requires a tag query parameter, for example /api/profiles/search?tag=environment or /api/listings/search?tag=cleanup. Matching is case-insensitive and compares whole trimmed tags. Results are distinct. A valid owner with no listings gets an empty page.
 
-Example create or replacement body
+Profile create and replacement body
 
 ~~~json
 {
@@ -117,37 +123,13 @@ Example create or replacement body
 }
 ~~~
 
-Example single-profile response
-
-~~~json
-{
-  "id": 1,
-  "organizationName": "River Cleanup Collective",
-  "email": "river-team@example.test",
-  "mission": "Organizes riverside cleanups",
-  "causes": ["environment"]
-}
-~~~
-
-Example PATCH body
+A profile response adds its generated id. A profile PATCH can be as small as
 
 ~~~json
 {"mission":"Protect local rivers"}
 ~~~
 
-### Volunteer listings
-
-| Method and path | Purpose | Success | Relevant errors |
-|---|---|---|---|
-| POST `/api/listings` | Create a listing for an existing owner | 201 | 400, 404 |
-| GET `/api/listings` | List listings | 200 | |
-| GET `/api/listings/{id}` | Retrieve a listing | 200 | 404 |
-| PUT `/api/listings/{id}` | Replace editable fields | 200 | 400, 404 |
-| PATCH `/api/listings/{id}` | Update supplied fields | 200 | 400, 404 |
-| GET `/api/listings/search?tag=cleanup` | Find listings by complete tag | 200 | 400 |
-| GET `/api/listings/by-owner/{ownerId}` | Retrieve an owner's listings | 200 | 400, 404 |
-
-Example create or replacement body with an existing owner ID
+Listing create and replacement body
 
 ~~~json
 {
@@ -158,92 +140,103 @@ Example create or replacement body with an existing owner ID
 }
 ~~~
 
-Example single-listing response
-
-~~~json
-{
-  "id": 2,
-  "title": "Riverside Sorting Shift",
-  "description": "Saturday 09:00 at the east entrance",
-  "causeTags": ["cleanup"],
-  "ownerId": 1
-}
-~~~
-
-Example PATCH body
+A listing response adds its generated id and contains ownerId instead of an embedded entity. A listing PATCH can be as small as
 
 ~~~json
 {"title":"Sunday Sorting Shift"}
 ~~~
 
-Collection and search responses are arrays of the corresponding response DTO. Tag searches compare complete tags case-insensitively and return distinct records. An empty search or an existing owner with no listings returns 200 with `[]`. An unknown owner returns 404.
+## Validation and update semantics
 
-## DTOs, validation, and updates
-
-Each module has separate CreateRequest, ReplaceRequest, PatchRequest, and Response DTOs. Create and replace requests exclude generated IDs. Response DTOs expose public fields and IDs without serializing JPA relationships.
-
-PUT replaces the editable state and preserves the generated ID. Profile mission and causes may be omitted or null on PUT, clearing them to null and an empty list respectively. Listing title, description, causeTags, and ownerId are required on create and replace. Empty tag lists are valid.
-
-PATCH tracks supplied properties. Omitted fields retain their values. An explicit null clears profile mission. Null is rejected for other PATCH fields. A supplied ownerId must be positive and refer to an existing profile.
-
-Organization names, email addresses, titles, descriptions, and individual tags must be nonblank. Email format is validated. Names, email addresses, titles, and tags have a 255-character limit. Mission is limited to 1000 characters and listing description to 2000.
-
-Invalid input returns 400. Missing records and owners return 404. An email already belonging to another organizer returns 409. An organizer may retain its own email during an update.
-
-Email uniqueness is checked case-insensitively by the application. The database's existing unique constraint is case-sensitive. Concurrent requests with differently capitalized addresses can bypass the application check.
-
-## Postman collection
-
-Import [Volunteer-Shift-Hub.postman_collection.json](postman/Volunteer-Shift-Hub.postman_collection.json) into Postman.
-
-1. Start the application with PostgreSQL configured.
-2. Open the imported collection and confirm the collection variable `baseUrl` points to `http://localhost:8080`.
-3. Leave `profileId`, `listingId`, and `testEmail` empty before running. The scripts populate them during the run.
-4. Select **Run collection** and run all requests in their saved order. No Postman environment is required.
-5. Review the run summary and individual test results in the Collection Runner.
-
-The collection contains 18 requests in two folders.
-
-| Order | Organizer Profiles |
+| Field | Rule |
 |---|---|
-| 01 | Create organizer and capture ID and generated email |
-| 02 | Get all profiles |
-| 03 | Get profile by ID |
-| 04 | Search profiles by mixed-case tag |
-| 05 | Replace profile |
-| 06 | Patch profile |
-| 07 | Submit invalid profile |
-| 08 | Submit duplicate email |
-| 09 | Request missing profile |
+| organizationName, title | Required on create and replace, nonblank, trimmed length 2â€“100 |
+| email | Required on create and replace, valid format, maximum 254 characters |
+| mission, description | Required on create and replace, nonblank, trimmed length 5â€“1000 |
+| causes, causeTags | Required arrays on create and replace, 0â€“10 entries |
+| Individual tags | Nonblank, trimmed length 1â€“40 |
+| ownerId | Required on listing create and replace, positive integer referencing an existing profile |
+| Search tag | Required, nonblank, trimmed length 1â€“40 |
+| page, size | Page at least 0, size 1â€“100 |
 
-| Order | Volunteer Listings |
-|---|---|
-| 01 | Create listing using the captured profile ID |
-| 02 | Get listing by ID |
-| 03 | Search listings by mixed-case tag |
-| 04 | Get listings by owner |
-| 05 | Replace listing |
-| 06 | Patch listing |
-| 07 | Request missing listing |
-| 08 | Submit listing with missing owner |
-| 09 | Submit invalid owner ID |
+PUT replaces all editable fields while retaining the generated ID. PATCH changes only supplied fields. Explicit null is rejected for every PATCH field. An empty object is a valid no-op. An empty tag array clears tags. JSON numbers and booleans are not accepted as strings, and fractional or string owner IDs are rejected.
 
-Missing-record checks first probe for an unused positive ID using read-only GET requests. The pre-request scripts try up to 20 candidates and fail if they cannot establish an absent ID. A concurrent insert could still race the check. A run creates records in the configured database.
+## Pagination
 
-The collection contains 36 named `pm.test()` checks across 18 saved requests. These checks contain 27 `pm.expect()` calls and 18 status assertions. The project owner reported 36 passing checks on an earlier run. The strengthened search checks also verify complete tags and the created record ID. Postman was not executed during this audit.
+The five collection routes are profile list and search, listing list and search, and listings by owner. They accept page (default 0) and size (default 10). Results are filtered and paginated in PostgreSQL and ordered by ID ascending. Single-record and write responses remain individual DTOs.
 
-## Automated testing
+Example page with two matching records
 
-Run from the repository root with JDK 25.
-
-~~~powershell
-.\mvnw.cmd clean test
+~~~json
+{
+  "content": [{"id":1,"organizationName":"River Cleanup Collective","email":"river-team@example.test","mission":"Organizes riverside cleanups","causes":["environment"]}],
+  "page": 0,
+  "size": 1,
+  "totalElements": 2,
+  "totalPages": 2,
+  "first": true,
+  "last": false
+}
 ~~~
 
-The suite contains 12 tests in `OrganizerProfileModuleTest` and 11 in `VolunteerShiftModuleTest`. JUnit, Mockito, and MockMvc exercise controller routing, validation, service decisions, updates, and error responses using mocked repositories.
+No matches
 
-These tests do not connect to PostgreSQL. The Java suite was run during this audit. The Postman collection requires a running application and its configured database. Schema validation alone does not verify request execution or persistence across restarts.
+~~~json
+{"content":[],"page":0,"size":10,"totalElements":0,"totalPages":0,"first":true,"last":true}
+~~~
+
+A page beyond the last matching page returns 200 with empty content and the matching totals
+
+~~~json
+{"content":[],"page":9,"size":1,"totalElements":2,"totalPages":2,"first":false,"last":true}
+~~~
+
+## Error handling
+
+Errors contain status, message, path without the query string, and an errors object. Field and parameter errors use names such as email, page or causeTags[0]. Non-field errors use an empty object.
+
+~~~json
+{"status":400,"message":"Request body validation failed","path":"/api/profiles","errors":{"email":"must be a well-formed email address"}}
+~~~
+
+~~~json
+{"status":404,"message":"Organizer profile not found","path":"/api/profiles/123","errors":{}}
+~~~
+
+~~~json
+{"status":409,"message":"Email already exists","path":"/api/profiles","errors":{}}
+~~~
+
+~~~json
+{"status":500,"message":"Internal server error","path":"/api/profiles/1","errors":{}}
+~~~
+
+The 500 example is verified with a mocked unexpected exception in the controller test. The cause is logged server-side. The API does not expose its details. Framework statuses such as 405, 406 and 415 are preserved, including the Allow header for 405. An unacceptable response media type may produce an empty body.
+
+The custom exceptions are OrganizerProfileNotFoundException (404), VolunteerShiftNotFoundException (404), DuplicateOrganizerProfileEmailException (409) and InvalidRequestException (400).
+
+## Testing
+
+Run unit and controller tests from the repository root
+
+~~~powershell
+.\mvnw.cmd clean test package
+~~~
+
+Run PostgreSQL integration tests explicitly with DB_PASSWORD set. These tests use the configured database and require a disposable or appropriately isolated development database with schema privileges.
+
+~~~powershell
+.\mvnw.cmd '-Dtest=PaginationPostgresIT,EmailUniquenessPostgresIT' test
+~~~
+
+The verified suite contains 49 unit/controller tests and 5 PostgreSQL integration tests, 54 total, with no failures, errors or skips. MockMvc tests use mocked services or repositories. The integration tests exercise real PostgreSQL queries, uniqueness, concurrency and rollback.
+
+## Postman
+
+Import [the collection](postman/Volunteer-Shift-Hub.postman_collection.json) using Postman Import. Start the application, confirm baseUrl is http://localhost:8080, then select Run collection and run all six folders in order. The first request generates a unique run ID, email and tag. Creation requests capture IDs for later requests. Missing-ID probes check for unused IDs.
+
+The collection has 71 saved requests and 180 named tests. The verified Newman run passed all 180 assertions and made 73 HTTP requests including two ID probes. The JSON was validated against the Postman v2.1 schema. Each run creates two profiles and two listings. Use a disposable database or clean up only the records created by that run with an authorized database administrator. There is no DELETE endpoint.
 
 ## Scope
 
-The API currently supports organizer profiles, volunteer listings, tag searches, and owner lookup. Event publishing, capacity management, volunteer signups, and cancellations are possible future extensions and are not implemented.
+Event publishing, capacity enforcement, volunteer signups, cancellations and authentication are outside the implemented scope. See the [compliance audit](docs/compliance-audit.md) for requirement evidence and submission prerequisites.

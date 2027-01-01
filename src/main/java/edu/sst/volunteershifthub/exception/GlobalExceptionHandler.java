@@ -14,6 +14,11 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpMediaTypeNotAcceptableException;
+import org.springframework.web.servlet.NoHandlerFoundException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -145,21 +150,32 @@ public class GlobalExceptionHandler {
         return response(HttpStatus.BAD_REQUEST, "Invalid request", request, errors);
     }
 
+    @ExceptionHandler({HttpRequestMethodNotSupportedException.class, HttpMediaTypeNotSupportedException.class,
+            HttpMediaTypeNotAcceptableException.class, NoHandlerFoundException.class, NoResourceFoundException.class})
+    public ResponseEntity<ErrorResponse> handleFrameworkError(Exception ex, HttpServletRequest request) {
+        return frameworkResponse((org.springframework.web.ErrorResponse) ex, ex, request);
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> catchAll(Exception ex, HttpServletRequest request) {
         if (ex instanceof org.springframework.web.ErrorResponse framework) {
-            HttpStatusCode status = framework.getStatusCode();
-            if (status.is5xxServerError()) return internal(ex, request);
-            HttpHeaders headers = new HttpHeaders();
-            headers.putAll(framework.getHeaders());
-            HttpStatus known = HttpStatus.resolve(status.value());
-            String message = known == null ? "Request failed" : known.getReasonPhrase();
-            // An unacceptable representation cannot carry a JSON body.
-            if (status.value() == 406 || !acceptsJson(request)) return new ResponseEntity<>(null, headers, status);
-            return new ResponseEntity<>(new ErrorResponse(status.value(), message, request.getRequestURI(), Map.of()),
-                    headers, status);
+            return frameworkResponse(framework, ex, request);
         }
         return internal(ex, request);
+    }
+
+    private ResponseEntity<ErrorResponse> frameworkResponse(org.springframework.web.ErrorResponse framework,
+            Exception ex, HttpServletRequest request) {
+        HttpStatusCode status = framework.getStatusCode();
+        if (status.is5xxServerError()) return internal(ex, request);
+        HttpHeaders headers = new HttpHeaders();
+        headers.putAll(framework.getHeaders());
+        HttpStatus known = HttpStatus.resolve(status.value());
+        String message = known == null ? "Request failed" : known.getReasonPhrase();
+        // An unacceptable representation cannot carry a JSON body.
+        if (status.value() == 406 || !acceptsJson(request)) return new ResponseEntity<>(null, headers, status);
+        return new ResponseEntity<>(new ErrorResponse(status.value(), message, request.getRequestURI(), Map.of()),
+                headers, status);
     }
 
     private ResponseEntity<ErrorResponse> internal(Exception ex, HttpServletRequest request) {
@@ -183,7 +199,8 @@ public class GlobalExceptionHandler {
         if (accept == null || accept.isBlank()) return true;
         try {
             return MediaType.parseMediaTypes(accept).stream().anyMatch(type ->
-                    type.getQualityValue() > 0 && (type.isCompatibleWith(MediaType.APPLICATION_JSON) || (type.getType().equalsIgnoreCase("application") && type.getSubtype().endsWith("+json"))));
+                    type.getQualityValue() > 0 && (type.isCompatibleWith(MediaType.APPLICATION_JSON)
+                            || (type.getType().equalsIgnoreCase("application") && type.getSubtype().endsWith("+json"))));
         } catch (IllegalArgumentException ex) {
             return false;
         }
